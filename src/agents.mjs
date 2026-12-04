@@ -101,7 +101,7 @@ export async function verifyResend(key) {
   try { const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${key}` } }); return r.status === 200; } catch { return false; }
 }
 export async function verifyFirecrawl(key) {
-  try { const r = await fetch("https://api.firecrawl.dev/v1/team/credit-usage", { headers: { Authorization: `Bearer ${key}` } }); return r.status === 200; } catch { return false; }
+  try { const r = await fetch("https://api.firecrawl.dev/v2/team/credit-usage", { headers: { Authorization: `Bearer ${key}` } }); return r.status === 200; } catch { return false; }
 }
 
 /** Fork (or reuse) and clone the pack into dir/noan-agent-pack. */
