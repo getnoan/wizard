@@ -37,7 +37,8 @@ export function parseSeedOutput(text) {
 export const PACK_SECRETS = ["NOAN_PERSONAL_API_KEY", "RESEND_API_KEY", "ANTHROPIC_API_KEY", "LLM_API_KEY", "DATABASE_URL", "FIRECRAWL_API_KEY", "NEWSLETTER_UNSUB_SECRET"];
 export const PACK_VARS = ["MAIL_FROM", "REPLY_TO", "ESCALATE_TO", "STATE_BACKEND", "ANTHROPIC_BASE_URL", "AGENT_NAME", "COMPANY_NAME", "AGENT_IDENTITY_IDS", "COMMANDERS", "REPORT_RECIPIENT_TAG",
                           "FACT_ALIGNMENT_REVIEW_ASSIGNEES", "PARK_ASSIGNEES_CS", "PARK_ASSIGNEES_SALES", "PARK_ASSIGNEES_ENG", "REPLY_HUMAN_ASSIGNEES", "HUMAN_IDENTITIES",
-                          "RESULTS_REPORT_STACKS", "PARK_ASSIGNEES_RESULTS_REPORT"];
+                          "RESULTS_REPORT_STACKS", "PARK_ASSIGNEES_RESULTS_REPORT",
+                          "NEWSLETTER_UNSUB_BASE", "NEWSLETTER_TEST_RECIPIENT", "NEWSLETTER_POLL"];
 
 /** The pack's model endpoint, from the same variable the pack itself reads. Bare base, no
  *  trailing slash; empty string means the default vendor.
@@ -141,6 +142,23 @@ export function forkStateVars(have, { db = "" } = {}) {
   else if (have.has("STATE_BACKEND")) kept.push("STATE_BACKEND");
   else set.STATE_BACKEND = "local";
   return { set, kept };
+}
+const NEWSLETTER_NEEDS = ["NEWSLETTER_UNSUB_BASE", "NEWSLETTER_TEST_RECIPIENT"];
+/** The newsletter variables given in the environment. The pack's hourly check fails on every run
+ *  without an unsubscribe site and a test inbox, so NEWSLETTER_POLL is set only when the fork has both. */
+export function newsletterVars(env, have) {
+  const base = (env.NEWSLETTER_UNSUB_BASE || "").trim();
+  if (base) {
+    let url;
+    try { url = new URL(base); } catch { throw new Error(`NEWSLETTER_UNSUB_BASE is not a valid URL: ${base}`); }
+    if (!/^https?:$/.test(url.protocol)) throw new Error(`NEWSLETTER_UNSUB_BASE must be http(s): ${base}`);
+  }
+  const to = (env.NEWSLETTER_TEST_RECIPIENT || "").trim();
+  const set = { ...(base && { NEWSLETTER_UNSUB_BASE: base }), ...(to && { NEWSLETTER_TEST_RECIPIENT: to }) };
+  if ((env.NEWSLETTER_POLL || "").trim() !== "1") return { set, missing: [] };
+  const missing = NEWSLETTER_NEEDS.filter(n => !set[n] && !have.has(n));
+  if (!missing.length) set.NEWSLETTER_POLL = "1";
+  return { set, missing };
 }
 /** The repository secrets already set on the fork, by name. Same rules as existingVariables. */
 export function existingSecrets(dest, dryRun) {

@@ -52,6 +52,12 @@ Run it again any time; every write is a merge, and nothing you have is overwritt
    them with the same value. The wizard creates it once, stores it as a repository secret and in
    `noan-agent-pack/.env` so you can copy it to your site, and keeps it on every re-run.
 
+   To send newsletters from NOAN, run the wizard with `NEWSLETTER_UNSUB_BASE` (the site that serves
+   your unsubscribe page), `NEWSLETTER_TEST_RECIPIENT` (where test copies go) and `NEWSLETTER_POLL=1`
+   in the environment. The pack then checks once an hour: an issue tagged `Test` gets a test copy,
+   and a tested issue sends when you publish it in NOAN, now or scheduled. The wizard sets
+   `NEWSLETTER_POLL` only when the fork has the other two, because every check fails without them.
+
    The model does not have to be Anthropic's. Set `ANTHROPIC_BASE_URL` in the environment before
    running — `https://openrouter.ai/api`, say, or your own gateway — and the wizard verifies your key
    against *that* endpoint, stores it as `LLM_API_KEY`, and records the endpoint as a repository
@@ -83,7 +89,8 @@ NOAN_API_KEY=npak_… npx -y @getnoan/wizard@latest --yes --json
 `--yes` takes every default and never prompts; `--json` prints the report as one object on stdout
 (progress goes to stderr) with a `next` list an agent can act on, including the first-connect
 hand-off when the workspace is empty. `--agents` adds the pack step; it reads `ANTHROPIC_API_KEY`,
-`RESEND_API_KEY`, `DATABASE_URL`, `FIRECRAWL_API_KEY`, `MAIL_FROM`, `REPLY_TO` and `ESCALATE_TO`
+`RESEND_API_KEY`, `DATABASE_URL`, `FIRECRAWL_API_KEY`, `MAIL_FROM`, `REPLY_TO`, `ESCALATE_TO`,
+`NEWSLETTER_UNSUB_BASE`, `NEWSLETTER_TEST_RECIPIENT` and `NEWSLETTER_POLL`
 from the environment and skips what is missing, saying so. `--meetings` and `--chat` add the web
 agents; the chat reads its model key from the same variables as the pack (or reuses the pack
 step's in the same run), and a `next` item per service carries the deploy hand-off.
