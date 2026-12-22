@@ -8,7 +8,7 @@ import { upsertEnv, writeEnv, ensureGitignored, readEnvValue } from "../src/env-
 import { mergeJsonServer, mergeToml, wireClients } from "../src/clients.mjs";
 import { installSkill, writePointers, POINTER_MARK, fetchSkillFiles } from "../src/skill.mjs";
 import { parseSeedOutput, parseGroundingOutput, packFile, runSeeds, runGroundingCheck, agentIdentity, PACK_VARS, PACK_SECRETS,
-  modelBase, modelKeyName, verifyModelKey, DEFAULT_MODEL_BASE, forkStateVars, unsubSecret, UNSUB_SECRET } from "../src/agents.mjs";
+  modelBase, modelKeyName, verifyModelKey, DEFAULT_MODEL_BASE, forkStateVars, newsletterVars, unsubSecret, UNSUB_SECRET } from "../src/agents.mjs";
 import { classifyWorkspace, looksLikeKey, isAgentIdentity, agentRoles, AGENT_KEY_PAGE_HINT, HAND_BACK_ASSIGNEE_VARS } from "../src/noan.mjs";
 import { renderReport } from "../src/report.mjs";
 import { telemetryEnabled, capture, POSTHOG_TOKEN, ALLOWED_PROPERTIES } from "../src/telemetry.mjs";
@@ -313,6 +313,22 @@ test("fork state: a new fork starts in safe mode; a re-run keeps DRY_RUN, and ke
   const rerun = new Set(["DRY_RUN", "STATE_BACKEND", "AGENT_NAME"]);
   assert.deepEqual(forkStateVars(rerun), { set: {}, kept: ["DRY_RUN", "STATE_BACKEND"] });
   assert.deepEqual(forkStateVars(rerun, { db: "postgres://x" }), { set: { STATE_BACKEND: "postgres" }, kept: ["DRY_RUN"] });
+});
+
+test("newsletter: the hourly check is turned on only when asked and the fork has an unsubscribe site and a test inbox", () => {
+  const site = "https://www.example.com", inbox = "me@example.com";
+  assert.deepEqual(newsletterVars({}, new Set()), { set: {}, missing: [] });
+  assert.deepEqual(newsletterVars({ NEWSLETTER_UNSUB_BASE: site, NEWSLETTER_TEST_RECIPIENT: inbox }, new Set()),
+    { set: { NEWSLETTER_UNSUB_BASE: site, NEWSLETTER_TEST_RECIPIENT: inbox }, missing: [] });
+  assert.deepEqual(newsletterVars({ NEWSLETTER_UNSUB_BASE: site, NEWSLETTER_TEST_RECIPIENT: inbox, NEWSLETTER_POLL: "1" }, new Set()),
+    { set: { NEWSLETTER_UNSUB_BASE: site, NEWSLETTER_TEST_RECIPIENT: inbox, NEWSLETTER_POLL: "1" }, missing: [] });
+  assert.deepEqual(newsletterVars({ NEWSLETTER_POLL: "1" }, new Set(["NEWSLETTER_UNSUB_BASE", "NEWSLETTER_TEST_RECIPIENT"])),
+    { set: { NEWSLETTER_POLL: "1" }, missing: [] });
+  assert.deepEqual(newsletterVars({ NEWSLETTER_POLL: "1", NEWSLETTER_UNSUB_BASE: site }, new Set()),
+    { set: { NEWSLETTER_UNSUB_BASE: site }, missing: ["NEWSLETTER_TEST_RECIPIENT"] });
+  assert.deepEqual(newsletterVars({ NEWSLETTER_POLL: "true", NEWSLETTER_UNSUB_BASE: site, NEWSLETTER_TEST_RECIPIENT: inbox }, new Set()).set.NEWSLETTER_POLL, undefined);
+  assert.throws(() => newsletterVars({ NEWSLETTER_UNSUB_BASE: "www.example.com" }, new Set()), /not a valid URL/);
+  assert.throws(() => newsletterVars({ NEWSLETTER_UNSUB_BASE: "ftp://example.com" }, new Set()), /must be http/);
 });
 
 test("unsubscribe secret: created once and readable in the clone's .env, never replaced on a re-run", () => {

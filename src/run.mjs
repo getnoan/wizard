@@ -218,7 +218,10 @@ async function setupAgents({ args, ui, dir, key, me, report, shared = {} }) {
   // pack's own workflows had.
   const have = pack.existingVariables(fork.dest, args.dryRun);
   const forkState = pack.forkStateVars(have, { db });
-  const vars = { ...forkState.set, ...(mBase && { ANTHROPIC_BASE_URL: mBase }), ...(mailFrom && { MAIL_FROM: mailFrom }), ...(replyTo && { REPLY_TO: replyTo }), ...(escalateTo && { ESCALATE_TO: escalateTo }),
+  const newsletter = pack.newsletterVars(process.env, have);
+  if (newsletter.missing.length) ui.warn(`not turning on the newsletter's hourly check: ${newsletter.missing.join(" and ")} not set, and every check fails without them`);
+  if (newsletter.set.NEWSLETTER_POLL) ui.ok("newsletter: the hourly check is on, so a tested issue sends once it is published in NOAN and DRY_RUN is 0");
+  const vars = { ...forkState.set, ...newsletter.set, ...(mBase && { ANTHROPIC_BASE_URL: mBase }), ...(mailFrom && { MAIL_FROM: mailFrom }), ...(replyTo && { REPLY_TO: replyTo }), ...(escalateTo && { ESCALATE_TO: escalateTo }),
                  ...identity,
                  COMPANY_NAME: me.project?.name || "", ...(roles.agentIds && { AGENT_IDENTITY_IDS: roles.agentIds }), ...(roles.commanders && { COMMANDERS: roles.commanders }) };
   // The seeds need the key in the clone's .env; the pack's own .env.example documents the rest.
